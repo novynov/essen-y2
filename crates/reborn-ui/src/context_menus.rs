@@ -231,6 +231,33 @@ impl Ui {
             .clone()
             .or_else(|| self.row_at(m, tracks, target).map(|r| r.key))
             .unwrap_or_default();
+        if menu_key == "essen_album_favorite" {
+            Self::close_modal(m);
+            if let Some((artist, album, _)) = crate::album_parts(&source_key) {
+                return Effect::ToggleEssenAlbumFavorite(format!("album:{artist}\u{1f}{album}"));
+            }
+            return Effect::None;
+        }
+        if menu_key == "essen_album_filter" {
+            let covers = crate::cover_flow(m);
+            let filtered = m.navigation.filter.ends_with(":favorites");
+            Self::close_modal(m);
+            m.navigation.filter = match (covers, filtered) {
+                (true, true) => "essen:covers",
+                (true, false) => "essen:covers:favorites",
+                (false, true) => "",
+                (false, false) => "essen:albums:favorites",
+            }.into();
+            m.navigation.focus = 0;
+            m.navigation.scroll = 0;
+            return Effect::None;
+        }
+        if menu_key == "essen_album_sort" {
+            Self::close_modal(m);
+            m.navigation.focus = 0;
+            m.navigation.scroll = 0;
+            return Effect::SetAlbumOrder(m.settings.album_order.next());
+        }
         if menu_key == "book_speed" {
             if let Some((book, _)) = m.book_part() {
                 self.speed_draft = Some(reborn_core::books::speed_percent(book.speed));
@@ -489,6 +516,17 @@ impl Ui {
         let Some(k) = self.keyboard.as_mut() else {
             return Effect::None;
         };
+        if m.settings.essen_v1 && k.live() {
+            let wheel = match action {
+                Action::WheelClockwise(n) => Some((n, Action::NavigateRight)),
+                Action::WheelCounterClockwise(n) => Some((n, Action::NavigateLeft)),
+                _ => None,
+            };
+            if let Some((n, direction)) = wheel {
+                for _ in 0..n.max(1) { k.action(direction); }
+                return Effect::None;
+            }
+        }
         match k.action(action) {
             Outcome::Stay => Effect::None,
             Outcome::Edited => {

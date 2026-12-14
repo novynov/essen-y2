@@ -32,6 +32,22 @@ pub fn home(
     has_art: bool,
     interactive: bool,
 ) {
+    if m.settings.essen_v1 {
+        components::home_bar(c, ui, m);
+        let rows = ui.rows(m, tracks);
+        let first = components::list_window(m, m.navigation.focus, 8);
+        for (i, row) in rows.iter().enumerate().skip(first).take(8) {
+            let y = 40. + (i - first) as f32 * 39.;
+            if interactive && i == m.navigation.focus {
+                let at = c.draw.len();
+                c.rrect(8., y, 464., 37., 4., 0x555555FF);
+                c.mark_focus(at);
+            }
+            c.text_mid(18., y + 18.5, 420., &row.label, Face::S25, color::TEXT);
+            c.icon(Icon::Chevron, 451., y + 18.5, 16., color::MUTED);
+        }
+        return;
+    }
     // The cover card is the one place outside Now Playing that wears the
     // cover's colour.
     let cover = ui.cover_accent();
@@ -264,6 +280,7 @@ pub fn browse(
         Screen::Albums | Screen::Audiobooks if crate::cover_flow(m) => {
             crate::views_coverflow::albums(c, ui, m, tracks, interactive)
         }
+        Screen::Albums if m.settings.essen_v1 => song_list(c, ui, m, tracks, interactive),
         Screen::Albums => albums_grid(c, ui, m, tracks, interactive),
         Screen::Album => album_page(c, ui, m, tracks, has_art, interactive),
         Screen::Artist => artist_page(c, ui, m, tracks, interactive),
@@ -281,7 +298,7 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
     let accent = ui.accent();
     let count = ui.row_count(m, tracks);
     let focus = m.navigation.focus.min(count.saturating_sub(1));
-    let visible = visible_rows_for(m.screen);
+    let visible = if m.settings.essen_v1 && m.screen == Screen::Albums { 6 } else { visible_rows_for(m.screen) };
     let scroll = components::list_window(m, focus, visible);
     components::status_bar(c, ui, m, &ui.list_title(m), true);
     let artists = m.screen == Screen::Artists;
@@ -318,6 +335,8 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
                 Icon::Shuffle
             };
             c.icon(icon, 39., y + 26., 24., accent);
+        } else if artists && m.settings.essen_v1 {
+            // Text-only artist list: no logo/thumb requests.
         } else if artists {
             // Artists are round.
             cover(c, ui, art_track, 20., y + 7., 38.);
@@ -335,10 +354,12 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
                 text::width(Face::R11, &components::time(t.duration_ms)) + 16.
             })
         };
+        let text_x = if artists && m.settings.essen_v1 { 20. } else { 70. };
+        let text_w = 410. - text_x - tail_w;
         c.text_mid(
-            70.,
+            text_x,
             y + 18.,
-            340. - tail_w,
+            text_w,
             &row.label,
             title_face,
             title_color,
@@ -349,7 +370,22 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
             row.secondary.clone()
         };
         let sub_color = if playing { accent } else { color::MUTED };
-        c.text_mid(70., y + 36., 340. - tail_w, &sub, Face::R11, sub_color);
+        c.text_mid(text_x, y + 36., text_w, &sub, Face::R11, sub_color);
+        if m.settings.essen_v1 && m.screen == Screen::Albums
+            && m.settings.essen_album_favorites.contains(&row.key) {
+            c.icon(Icon::StarOn, WIDTH - 42., y + 26., 16., color::TEXT);
+        }
+        if m.settings.essen_v1 && playing {
+            c.rrect(20., y + 8., 38., 38., 4., color::BG);
+            components::wave_progress(c, 22., y + 26., 34., 1., color::TEXT, 0., 8., false, None);
+        }
+        if m.settings.essen_v1 && !artists {
+            if let Some((i, _)) = row_track(row, tracks) {
+                if ui.is_favorite_track(m, tracks, i) && mark.is_none() {
+                    c.icon(Icon::StarOn, 56., y + 42., 12., color::TEXT);
+                }
+            }
+        }
         if let Some(on) = mark {
             components::select_mark(c, WIDTH - 50., y + 26., on, accent);
         } else if let Some(t) = song {
@@ -913,6 +949,9 @@ pub(crate) fn empty(c: &mut Canvas, ui: &Ui, m: &AppModel, interactive: bool) {
 pub(crate) const SCAN_FOR_MUSIC: &str = "Scan for Music";
 
 pub(crate) fn empty_copy(m: &AppModel) -> (&'static str, &'static str, Option<&'static str>) {
+    if m.screen == Screen::Albums && m.navigation.filter.ends_with(":favorites") {
+        return ("No Favorite Albums", "Hold centre to show all albums or favorite an album.", None);
+    }
     if m.screen == Screen::Queue {
         return (
             "Nothing Up Next",

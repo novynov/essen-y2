@@ -698,6 +698,12 @@ pub fn built_in() -> Vec<(&'static str, &'static str, &'static str, Layout)> {
     };
     vec![
         (
+            "essen_locked",
+            "essenOS",
+            "Music controls with pocket protection.",
+            Layout::from_settings(NowPlayingWheel::Volume, ScreenOffButtons::Locked),
+        ),
+        (
             REBORN_DEFAULT,
             "Reborn Default",
             "The buttons as Reborn made them.",

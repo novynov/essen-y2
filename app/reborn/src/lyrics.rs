@@ -3,6 +3,7 @@ use crate::*;
 use reborn_core::lyrics::Key;
 use reborn_ui::lyrics::State;
 mod worker;
+mod id3;
 use worker::Worker;
 
 #[derive(Default)]
@@ -86,6 +87,7 @@ impl Controller {
 /// paused, or with no lyrics to show, the screen times out as usual.
 fn keeps_screen_on(model: &AppModel, view: &reborn_ui::lyrics::View) -> bool {
     model.screen == Screen::Lyrics
+        && !(model.settings.essen_v1 && model.settings.battery_saver == reborn_core::BatterySaver::On)
         && !model.screen_off
         && model.playback == PlaybackState::Playing
         && matches!(view.state, State::Ready(_))

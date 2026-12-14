@@ -40,6 +40,19 @@ impl Ui {
             .filter(|_| m.settings.repeat != RepeatMode::Track)
             .map(|t| track_title(t).to_owned())
             .unwrap_or_default();
+        if m.settings.essen_v1 {
+            return vec![
+                self.favorite_row(m, tracks, self.current_index(m, tracks)),
+                Item::new("Go to Artist", "go_artist"),
+                Item::new("Go to Album", "go_album"),
+                Item::new("Lyrics", "lyrics"),
+                Item::new("Queue", "show_queue").with_secondary(next),
+                Item::new("Shuffle", "toggle_shuffle").with_secondary(m.settings.shuffle_mode().label()),
+                Item::new("Repeat", "cycle_repeat").with_secondary(repeat_label(m.settings.repeat)),
+                Item::new("Add to Playlist…", "add_playlist"),
+                Item::new("Sleep Timer", "sleep_timer").with_secondary(sleep_label(m, false)),
+            ];
+        }
         vec![
             Item::new("Up Next", "show_queue").with_secondary(next),
             Item::new("Sleep Timer", "sleep_timer").with_secondary(sleep_label(m, false)),
@@ -371,6 +384,21 @@ impl Ui {
             ];
             if Self::selects(m.screen) {
                 rows.push(Item::new("Select Songs…", "select_songs"));
+            }
+            return rows;
+        }
+        if m.settings.essen_v1 && (m.screen == Screen::Albums || key.is_some_and(|k| k.starts_with("album:"))) {
+            let mut rows = Vec::new();
+            if let Some(k) = key.filter(|k| k.starts_with("album:")) {
+                if let Some((artist, album, _)) = crate::album_parts(k) {
+                    let id = format!("album:{artist}\u{1f}{album}");
+                    rows.push(Item::new(if m.settings.essen_album_favorites.contains(&id) { "Remove Album Favorite" } else { "Favorite Album" }, "essen_album_favorite"));
+                }
+                rows.extend(Self::group_menu(k));
+            }
+            if m.screen == Screen::Albums {
+                rows.insert(0, Item::new(if m.navigation.filter.ends_with(":favorites") { "Show All Albums" } else { "Show Favorites" }, "essen_album_filter"));
+                rows.insert(1, Item::new(format!("Sort: {}", if m.settings.album_order == reborn_core::AlbumOrder::Title { "Title" } else { "Artist" }), "essen_album_sort"));
             }
             return rows;
         }

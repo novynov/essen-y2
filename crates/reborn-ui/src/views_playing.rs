@@ -27,12 +27,36 @@ pub fn now_playing(
     let Some(t) = m.current() else {
         return;
     };
+    if m.settings.essen_v1 && t.is_music() && !t.is_radio()
+        && m.navigation.filter != "essen:controls" {
+        components::status_bar(c, ui, m, "Now Playing", true);
+        let (title, artist, album) = lines(ui, t);
+        let title_lines = text::wrap(Face::S17, &title, 440., 5);
+        let lines = title_lines.len().max(1);
+        let size = (254. - 18. * lines.saturating_sub(1) as f32).max(182.);
+        let (x, y) = ((480. - size) / 2., 38.);
+        if has_art {
+            c.draw.push(Quad { tex: Tex::Art, ..Quad::rect(x, y, size, size, color::TEXT) });
+        } else {
+            components::placeholder_of(c, x, y, size, 0., 0, Some(t));
+        }
+        for (i, line) in title_lines.iter().enumerate() {
+            c.text_center(240., y + size + 16. + i as f32 * 18., line, Face::S17, color::TEXT);
+        }
+        c.text_center(240., 330., &text::fit(Face::R13, &artist, 450.), Face::R13, color::MUTED);
+        c.text_center(240., 348., &text::fit(Face::R13, &album, 450.), Face::R13, color::MUTED);
+        if ui.current_index(m, tracks).is_some_and(|i| ui.is_favorite_track(m, tracks, i)) {
+            c.icon(Icon::StarOn, 452., 274., 20., color::TEXT);
+        }
+        return;
+    }
     // Now Playing is the one screen that wears the cover's colour (UI v4).
-    let accent = ui.cover_accent();
-    // The cover's colour washes the top of the screen; the bottom stays dark.
-    c.glow(150., 90., 300., 210., alpha(accent, 0x3C));
-    c.glow(420., 60., 160., 120., alpha(accent, 0x1E));
-    c.fade_from_bottom(0., 120., WIDTH, HEIGHT - 120., 0x06070ADC);
+    let accent = if m.settings.essen_v1 { color::ACCENT } else { ui.cover_accent() };
+    if !m.settings.essen_v1 {
+        c.glow(150., 90., 300., 210., alpha(accent, 0x3C));
+        c.glow(420., 60., 160., 120., alpha(accent, 0x1E));
+        c.fade_from_bottom(0., 120., WIDTH, HEIGHT - 120., 0x06070ADC);
+    }
     components::status_bar(c, ui, m, "", true);
 
     let radio = t.is_radio();
@@ -144,7 +168,7 @@ pub fn now_playing(
         // Favorites' heart for the song playing.
         let index = ui.current_index(m, tracks);
         if index.is_some_and(|i| ui.is_favorite_track(m, tracks, i)) {
-            c.icon(Icon::HeartOn, x + 9., info_cy, 17., 0xFF5A7AFF);
+            c.icon(if m.settings.essen_v1 { Icon::StarOn } else { Icon::HeartOn }, x + 9., info_cy, 17., if m.settings.essen_v1 { color::TEXT } else { 0xFF5A7AFF });
         }
         // Where in the queue, as skins show it (Y2Reborn #188).
         if let Some(place) = queue_place(m) {
@@ -204,7 +228,7 @@ pub fn now_playing(
     } else {
         0.
     };
-    if playing && amp > 0. {
+    if playing && amp > 0. && ui.ui_motion {
         ui.mark_live();
     }
     // A station has no length: a full wave, listening time and LIVE.

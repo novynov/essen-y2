@@ -4,6 +4,19 @@ use super::*;
 
 /// Settings → Library: the scan, the storages, Wi-Fi Share and Last.fm.
 pub(super) fn page(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
+    if m.navigation.filter == "essen:scan" {
+        let mut page = Page::rows(vec![disabled(row("Scan", "scan_library", if m.library.scanning { "Scanning…" } else { "" }), !m.library.scanning)]);
+        if let Some(last) = m.library.last_scan.as_ref() {
+            page = page.fact("Last scan", if last.completed_at.is_empty() { "Not recorded" } else { &last.completed_at })
+                .fact("New", last.new_files.to_string())
+                .fact("Updated", last.updated_files.to_string())
+                .fact("Unchanged", last.reused.to_string())
+                .fact("Removed", last.removed.to_string());
+            page.status = crate::components::left_out_note(last);
+        } else { page = page.fact("Last scan", "Not recorded"); }
+        if m.library.error.is_some() { page.status = Some("Scan incomplete; previous results retained".into()); }
+        return page;
+    }
     if m.navigation.filter == crate::SHARE {
         return share(ui);
     }
@@ -26,8 +39,8 @@ pub(super) fn page(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
             row("Home Menu", "home_menu", home_summary(m)).with_kind(RowKind::Chevron),
             row("Browsing", "customize:browsing", "").with_kind(RowKind::Chevron),
             disabled(
-                row("Scan for Music", "scan_library", scan),
-                !m.library.scanning,
+                row("Scan for Music", if m.settings.essen_v1 { "essen_scan_page" } else { "scan_library" }, scan),
+                m.settings.essen_v1 || !m.library.scanning,
             ),
             row("Storage", "storage", storage).with_kind(RowKind::Chevron),
             row("Wi-Fi Share", "wifi_share", "Copy music from a phone").with_kind(RowKind::Chevron),

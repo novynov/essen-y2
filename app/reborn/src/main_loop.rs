@@ -107,6 +107,28 @@ pub(crate) fn run() -> Result<(), String> {
             }
         }
     };
+    if !model.settings.essen_v1 {
+        let s = &mut model.settings;
+        for key in ["artists", "albums", "tracks", "covers"] {
+            s.pin_home(key, true);
+        }
+        for key in ["music", "radio", "videos"] {
+            s.show_on_home(key, false);
+        }
+        for key in ["playlists", "search"] {
+            s.show_on_home(key, true);
+        }
+        s.audiobooks_on_home = false;
+        s.home_order = ["artists", "albums", "tracks", "playlists", "covers", "search"]
+            .into_iter().map(str::to_owned).collect();
+        s.theme.clear();
+        // The existing saver caps brightness, animation and screen-on time. User may change it.
+        s.battery_saver = reborn_core::BatterySaver::On;
+        s.screen_off_buttons = reborn_core::ScreenOffButtons::Locked;
+        s.buttons.active = "essen_locked".into();
+        s.buttons.migrated = true;
+        s.essen_v1 = true;
+    }
     startup_phase(&log, process_started, "model_restored");
     if !headless {
         // A previous instance may have ended on the dark shutdown frame.
@@ -528,6 +550,7 @@ pub(crate) fn run() -> Result<(), String> {
         initial_library_ready,
         initial_platform_ready,
         seek_ticked,
+        wheel_ticked: None,
         workload_tick,
         xrun_guard: reborn_platform::workload::XrunGuard::default(),
         observed,
@@ -814,6 +837,7 @@ pub(crate) struct MainLoop {
     initial_library_ready: bool,
     initial_platform_ready: bool,
     seek_ticked: Option<Instant>,
+    wheel_ticked: Option<Instant>,
     workload_tick: Instant,
     /// An underrun holds playback at the heavy class so the platform keeps every core online.
     xrun_guard: reborn_platform::workload::XrunGuard,
@@ -863,6 +887,15 @@ impl MainLoop {
         self.observations(rt);
         self.periodic(rt);
         rt.lyrics_tick();
+        if rt.model.screen == reborn_core::Screen::Storage && !rt.model.screen_off {
+            if rt.ui.artwork_cache_bytes.is_none() {
+                rt.ui.artwork_cache_bytes = Some(
+                    artwork::disk_cache_bytes(&rt.root.join("cache")).map_err(|_| ())
+                );
+            }
+        } else {
+            rt.ui.artwork_cache_bytes = None;
+        }
         self.render(rt);
         self.wait(rt);
         ControlFlow::Continue(())
@@ -1320,6 +1353,7 @@ impl MainLoop {
                 input.set_letter_gate(rt.model.settings.fast_scroll.gate());
                 let lit = !rt.model.screen_off;
                 let seek_run = rt.seek_run;
+                let old_focus = rt.model.navigation.focus;
                 let actions = self.action_router.route(&event, !rt.model.screen_off);
                 for &action in &actions {
                     let action_started = Instant::now();
@@ -1366,6 +1400,19 @@ impl MainLoop {
                         self.seek_ticked = Some(Instant::now());
                     }
                     haptic_tick(&mut self.motor, rt.model.settings.haptics, &self.log);
+                }
+                if rt.model.settings.essen_v1 && lit && !rt.model.screen_off
+                    && rt.model.navigation.modal.is_none() && old_focus != rt.model.navigation.focus
+                    && actions.iter().any(|a| matches!(a, reborn_core::Action::WheelClockwise(_) | reborn_core::Action::WheelCounterClockwise(_)))
+                    && self.wheel_ticked.is_none_or(|at| at.elapsed() >= Duration::from_millis(100))
+                {
+                    let strength = if rt.model.screen == reborn_core::Screen::Albums && rt.model.navigation.filter.starts_with("essen:covers") {
+                        rt.model.settings.essen_cover_haptics
+                    } else { rt.model.settings.haptics };
+                    if strength != reborn_core::Haptics::Off {
+                        self.wheel_ticked = Some(Instant::now());
+                        haptic_tick(&mut self.motor, strength, &self.log);
+                    }
                 }
                 let playing = matches!(
                     rt.model.playback,
@@ -1511,14 +1558,23 @@ impl MainLoop {
             }
             match result {
                 Ok(stats) if stats.complete => {
+                    let completed_at = match (rt.ui.date(&rt.model), rt.ui.clock(&rt.model)) {
+                        (Some(date), Some(clock)) => format!("{date} {clock}"),
+                        _ => "Clock not set".into(),
+                    };
                     rt.model
                         .apply(Event::LibraryScanFinished(reborn_core::ScanSummary {
                             discovered: stats.discovered,
                             reused: stats.reused,
+                            new_files: stats.new_files,
+                            updated_files: stats.updated_files,
+                            removed: stats.removed,
+                            completed_at,
                             elapsed_ms: stats.elapsed_ms,
                             unreadable: stats.unreadable,
                             unplayable: stats.unplayable.clone(),
                         }));
+                    rt.checkpoint();
                     // Files that could not be read are counted on Settings →
                     // Library, not announced after every start.
                     let songs = stats.discovered.saturating_sub(stats.unreadable);
@@ -2240,7 +2296,10 @@ impl MainLoop {
         // Screen off and no scan running: a long library's lists are made
         // now, one a pass, not when the screen is woken (Beta 8.39). Input
         // still comes between the pieces.
-        let idle = rt.model.screen_off && !rt.model.library.scanning && !rt.sleep_prepared;
+        let saving_playback = rt.model.settings.essen_v1
+            && rt.model.settings.battery_saver == reborn_core::BatterySaver::On
+            && matches!(rt.model.playback, PlaybackState::Playing | PlaybackState::Buffering);
+        let idle = rt.model.screen_off && !rt.model.library.scanning && !rt.sleep_prepared && !saving_playback;
         // The playlists are read then too, if nothing read them yet: the
         // prewarm's last piece matches them to the library.
         if idle

@@ -36,6 +36,9 @@ pub fn magnitude(strength: Haptics) -> Option<u16> {
         Haptics::Off => None,
         // Any magnitude up to a fifth of the range lands on the 2.0 V step.
         Haptics::Light => Some(0x2000),
+        // Intermediate request within the existing 1.8–2.8 V driver range.
+        // Regulator rounding can make it feel the same as Heavy on hardware.
+        Haptics::Medium => Some(0x8000),
         Haptics::Strong => Some(0xffff),
     }
 }

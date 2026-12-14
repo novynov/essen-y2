@@ -501,6 +501,10 @@ impl Catalog {
                     if let Some(genre) = genre {
                         item.key = format!("{}\u{1f}genre:{genre}", item.key);
                     }
+                    if m.navigation.filter.ends_with(":favorites")
+                        && !m.settings.essen_album_favorites.contains(&crate::album_filter(t)) {
+                        continue;
+                    }
                     self.push(item);
                 }
             }

@@ -350,6 +350,7 @@ impl Ui {
             "smooth_scrolling" => Effect::SetSmoothScrolling(!m.settings.smooth_scrolling),
             k if k.starts_with("btn_") => self.button_select(m, k)?,
             "haptics" => Effect::SetHaptics(m.settings.haptics.next()),
+            "essen_cover_haptics" => Effect::SetEssenCoverHaptics(m.settings.essen_cover_haptics.next()),
             "wheel_click" => Effect::SetWheelClick(m.settings.wheel_click.next()),
             "wifi_share" => {
                 Self::go(m, Screen::SettingsLibrary, crate::SHARE);
@@ -389,6 +390,10 @@ impl Ui {
                 300 => 0,
                 _ => 15,
             }),
+            "essen_scan_page" => {
+                Self::go(m, Screen::SettingsLibrary, "essen:scan");
+                Effect::None
+            }
             "scan_library" => Effect::ScanLibrary,
             "wifi_power" => Effect::WifiPower,
             "wifi_scan" => Effect::WifiScan,

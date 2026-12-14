@@ -3,12 +3,13 @@
 use crate::{Settings, Track};
 
 /// The Music lists that can be pinned to Home, in Home's order: (key, label).
-pub const HOME_PINNABLE: [(&str, &str); 5] = [
+pub const HOME_PINNABLE: [(&str, &str); 6] = [
     ("artists", "Artists"),
     ("albums", "Albums"),
     ("tracks", "Songs"),
     ("genres", "Genres"),
     ("folders", "Folders"),
+    ("covers", "Covers"),
 ];
 /// Home's own places that can be taken off Home, in Home's order: (key,
 /// label). Music stands first, the others after the pinned lists.
@@ -21,7 +22,7 @@ pub const HOME_HIDEABLE: [(&str, &str); 5] = [
 ];
 
 /// Every place Home can show between Now Playing and Settings, in the standard order: (key, label).
-pub const HOME_PLACES: [(&str, &str); 11] = [
+pub const HOME_PLACES: [(&str, &str); 12] = [
     ("music", "Music"),
     ("audiobooks", "Audiobooks"),
     ("videos", "Videos"),
@@ -31,6 +32,7 @@ pub const HOME_PLACES: [(&str, &str); 11] = [
     ("genres", "Genres"),
     ("folders", "Folders"),
     ("playlists", "Playlists"),
+    ("covers", "Covers"),
     ("radio", "Radio"),
     ("search", "Search"),
 ];
@@ -120,6 +122,7 @@ mod tests {
                 "genres",
                 "folders",
                 "playlists",
+                "covers",
                 "search"
             ]
         );

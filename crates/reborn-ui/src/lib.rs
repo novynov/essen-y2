@@ -191,6 +191,7 @@ pub struct Selection {
     pub screen: Screen,
     pub filter: String,
     pub keys: Vec<String>,
+    pub playlist_generation: Option<u64>,
 }
 
 /// Connection progress of the joined network, in user terms.
@@ -479,6 +480,7 @@ pub struct RadioCategory {
 /// only through the typed `Effect` returned by `action`.
 #[derive(Default)]
 pub struct Ui {
+    pub artwork_cache_bytes: Option<Result<u64, ()>>,
     pub lyrics: lyrics::View,
     /// Reborn Light: Reborn's own look in light colours (Y2Linux #112, `light`).
     pub light: bool,
@@ -1029,6 +1031,9 @@ pub struct Levels {
 /// Customize > Cover Flow is on: Albums and Audiobooks show their covers in
 /// a row (8.36; Albums only before).
 pub(crate) fn cover_flow(m: &AppModel) -> bool {
+    if m.settings.essen_v1 && m.screen == Screen::Albums {
+        return m.navigation.filter.starts_with("essen:covers");
+    }
     m.settings.album_view == reborn_core::AlbumView::CoverFlow
 }
 /// An artist tag as shown: names joined by ";" read with commas (#40).

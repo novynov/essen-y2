@@ -349,6 +349,23 @@ impl Runtime {
                     self.request_chapters(&book);
                 }
             }
+            Effect::ToggleEssenAlbumFavorite(key) => {
+                let items = &mut self.model.settings.essen_album_favorites;
+                if let Some(i) = items.iter().position(|k| k == &key) { items.remove(i); }
+                else { items.push(key); }
+                self.ui.invalidate_catalog();
+                self.checkpoint();
+            }
+            Effect::ToggleEssenPlaylistFavorite(key) => {
+                let items = &mut self.model.settings.essen_playlist_favorites;
+                if let Some(i) = items.iter().position(|k| k == &key) { items.remove(i); }
+                else { items.push(key); }
+                self.checkpoint();
+            }
+            Effect::SetEssenCoverHaptics(strength) => {
+                self.model.settings.essen_cover_haptics = strength;
+                self.checkpoint();
+            }
             Effect::SetHaptics(strength) => {
                 self.model.settings.haptics = strength;
                 self.checkpoint();

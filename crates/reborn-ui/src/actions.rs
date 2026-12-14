@@ -25,6 +25,29 @@ impl Ui {
         if self.face_pick(m, action) {
             return Effect::None;
         }
+        if m.settings.essen_v1 && action == Action::Select && !m.screen_off
+            && m.current().is_some_and(|t| t.is_music() && !t.is_radio())
+            && m.navigation.modal.is_none() && self.keyboard.is_none()
+            && self.pairing.is_none() && self.alert.is_none() && !self.update_run
+            && m.platform.busy.is_none() && m.platform.shutting_down.is_none()
+        {
+            let next = match (m.screen, m.navigation.filter.as_str()) {
+                (Screen::NowPlaying, "essen:controls") => Some((Screen::Lyrics, "essen:cycle")),
+                (Screen::NowPlaying, _) => Some((Screen::NowPlaying, "essen:controls")),
+                (Screen::Lyrics, "essen:cycle") => Some((Screen::Queue, "essen:cycle")),
+                (Screen::Queue, "essen:cycle") => Some((Screen::NowPlaying, "")),
+                _ => None,
+            };
+            if let Some((screen, filter)) = next {
+                m.screen = screen;
+                m.navigation.filter = filter.into();
+                m.navigation.focus = 0;
+                m.navigation.scroll = 0;
+                if screen == Screen::Lyrics { self.lyrics.follow(); }
+                if screen == Screen::Queue { self.open_up_next(m, tracks); }
+                return Effect::None;
+            }
+        }
         let before = (m.screen, m.navigation.filter.clone());
         if m.screen == Screen::NowPlaying && m.current().is_some_and(Track::is_video) {
             self.show_video_controls();
@@ -264,6 +287,11 @@ impl Ui {
             }
             return;
         }
+        if m.settings.essen_v1 && m.screen == Screen::Albums && self.row_count(m, tracks) == 0 {
+            m.navigation.context_key = Some("essen:album_menu".into());
+            Self::open_modal(m, Modal::ContextMenu);
+            return;
+        }
         let Some(row) = self
             .row_at(m, tracks, m.navigation.focus)
             .filter(|row| row.enabled)
@@ -412,7 +440,7 @@ impl Ui {
     /// Albums with Fast Scrolling's Letters in Album Views off (#171): no letters, a spin moves
     /// two albums at most, so Cover Flow and the album list are browsed by their covers.
     pub(crate) fn albums_by_row(m: &AppModel) -> bool {
-        m.screen == Screen::Albums && !m.settings.fast_scroll.album_views
+        m.screen == Screen::Albums && !m.settings.fast_scroll.album_views && !crate::cover_flow(m)
     }
 
     /// The letter row `index` files under in a lettered list (`initial`).
@@ -543,6 +571,10 @@ impl Ui {
     }
 
     pub(crate) fn select_row(&mut self, m: &mut AppModel, tracks: &[Track], key: &str) -> Effect {
+        if key == "covers" {
+            Self::go(m, Screen::Albums, "essen:covers");
+            return Effect::None;
+        }
         if key == "back" {
             Self::back(m);
             return Effect::None;

@@ -62,7 +62,7 @@ impl Page {
 /// last. `shelves` is whether the library holds a book and a film (`Ui::home_shelves`).
 pub(crate) fn home_rows(s: &Settings, shelves: (bool, bool)) -> Vec<Item> {
     let (has_books, has_videos) = shelves;
-    let mut rows = vec![row("Now Playing (V0)", "now_playing", "")];
+    let mut rows = vec![row("Now Playing", "now_playing", "")];
     rows.extend(
         s.home_places()
             .into_iter()
@@ -288,6 +288,16 @@ fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
         Screen::Storage if m.navigation.filter == STORAGE_USAGE => Page::default(),
         Screen::Storage => {
             let mut page = storage(m);
+            if m.settings.essen_v1 {
+                let value = match ui.artwork_cache_bytes {
+                    Some(Ok(bytes)) => human_bytes(bytes),
+                    Some(Err(())) => "Unavailable".into(),
+                    None => "Checking...".into(),
+                };
+                page.rows.insert(0, disabled(
+                    row("Artwork Cache", "essen_cache_info", value), false
+                ));
+            }
             if ui
                 .skin
                 .as_ref()
@@ -351,7 +361,7 @@ fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
 /// The player's name moved to System itself (Settings v2).
 fn about_rows() -> Vec<Item> {
     vec![
-        row("Version", "version", short_version(reborn_core::VERSION)),
+        row("essenOS V1", "version", format!("Base {}", short_version(reborn_core::VERSION))),
         Item::new("Licenses", "value:Licenses\u{1f}Reborn is free software under the MIT license. The system includes open-source components under their own licenses; their texts are installed with the system software."),
     ]
 }

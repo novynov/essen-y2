@@ -114,8 +114,8 @@ impl Transition {
 /// projected with focal length `F`. Corners TL, TR, BR, BL in screen pixels.
 pub const F: f32 = 300.;
 pub const CENTRE_X: f32 = 240.;
-pub const CENTRE_Y: f32 = 132.;
-pub const SIZE: f32 = 150.;
+pub const CENTRE_Y: f32 = 150.;
+pub const SIZE: f32 = 180.;
 /// Distance from the centre to the first side cover, then between side covers.
 const FIRST: f32 = 118.;
 const STEP: f32 = 44.;

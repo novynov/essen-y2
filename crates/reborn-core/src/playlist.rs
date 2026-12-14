@@ -60,6 +60,7 @@ pub enum PlaylistEdit {
     },
     /// Every entry whose location is one of these (Favorites' heart).
     RemoveLocations(Vec<String>),
+    RemoveEntries(Vec<(usize, String)>),
     /// Every entry: the playlist stays, empty (Y2Linux #103).
     Clear,
 }
@@ -93,6 +94,13 @@ impl Playlist {
                 check(&self.entries, *from, location)?;
                 let entry = self.entries.remove(*from);
                 self.entries.insert((*to).min(self.entries.len()), entry);
+            }
+            PlaylistEdit::RemoveEntries(entries) => {
+                for (index, location) in entries { check(&self.entries, *index, location)?; }
+                let mut indices: Vec<usize> = entries.iter().map(|(i, _)| *i).collect();
+                indices.sort_unstable();
+                indices.dedup();
+                for index in indices.into_iter().rev() { self.entries.remove(index); }
             }
             PlaylistEdit::RemoveLocations(locations) => {
                 self.entries.retain(|e| !locations.contains(&e.location));

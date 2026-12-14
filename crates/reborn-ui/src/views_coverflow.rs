@@ -183,6 +183,18 @@ pub fn albums(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interacti
     {
         ui.request_cover(art_key(t), at);
     }
+    if m.settings.essen_v1 && m.screen == Screen::Albums {
+        let letter = ui.row_letter(m, tracks, focus).unwrap_or('#').to_ascii_uppercase();
+        for (i, ch) in "#ABCDEFGHIJKLMNOPQRSTUVWXYZ".chars().enumerate() {
+            c.text_center(26. + i as f32 * 16., 44. + Face::R11.mid_offset(), &ch.to_string(), Face::R11,
+                if ch == letter { color::TEXT } else { color::DIM });
+        }
+        if let Some(row) = ui.row_at(m, tracks, focus) {
+            if m.settings.essen_album_favorites.contains(&row.key) {
+                c.icon(crate::canvas::Icon::StarOn, 447., 270., 18., color::TEXT);
+            }
+        }
+    }
     // Scrolling fast through Albums: the letter, as in the lists (#30).
     if m.screen == Screen::Albums {
         crate::views_library::letter_bubble(c, ui, m, tracks, focus);

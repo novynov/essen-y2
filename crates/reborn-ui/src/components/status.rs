@@ -39,6 +39,11 @@ pub fn status_bar(c: &mut Canvas, ui: &Ui, m: &AppModel, title: &str, back: bool
 pub fn home_bar(c: &mut Canvas, ui: &Ui, m: &AppModel) {
     let start = c.draw.len();
     let left = status_cluster(c, ui, m, color::MUTED, true);
+    if m.settings.essen_v1 {
+        c.text(16., 18. + Face::S20.mid_offset(), "essenOS", Face::S20, color::TEXT);
+        c.mark_moving(Moving::StatusBar { start, end: c.draw.len() });
+        return;
+    }
     let x = 16.
         + c.text(
             16.,

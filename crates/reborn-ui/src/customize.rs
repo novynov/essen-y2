@@ -79,7 +79,8 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
             .with_kind(RowKind::Chevron),
             row("Wheel Click", "wheel_click", "")
                 .with_kind(RowKind::Toggle(m.settings.wheel_click == WheelClick::On)),
-            row("Haptics", "choose:haptics", current(m, "haptics")).with_kind(RowKind::Chevron),
+            row("Navigation Haptics", "choose:haptics", current(m, "haptics")).with_kind(RowKind::Chevron),
+            row("Covers Haptics", "essen_cover_haptics", m.settings.essen_cover_haptics.label()),
             row(
                 "Lists Wrap Around",
                 "choose:wrap_around",
@@ -208,8 +209,13 @@ fn choices(m: &AppModel, setting: &str) -> Option<(&'static str, Vec<Choice>)> {
                     "A light tick on each button press.",
                 ),
                 (
+                    Haptics::Medium,
+                    "Medium",
+                    "Intermediate motor request; hardware may round it up.",
+                ),
+                (
                     Haptics::Strong,
-                    "Strong",
+                    "Heavy",
                     "A firm tick on each button press.",
                 ),
             ]

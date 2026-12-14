@@ -99,6 +99,14 @@ fn home(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
             .strip_prefix("playlist:")
             .and_then(|i| i.parse::<usize>().ok())
             .and_then(|i| ui.playlists.lists.get(i));
+        if m.settings.essen_v1 {
+            let favorite = playlist.is_some_and(|p| is_favorites(&p.path) || m.settings.essen_playlist_favorites.iter().any(|k| k.as_str() == p.path.to_string_lossy().as_ref()));
+            if favorite { c.icon(Icon::StarOn, 35., y + 26., 18., color::TEXT); }
+            c.text_mid(56., y + 16., 350., &row.label, if selected { Face::S20 } else { Face::R15 }, color::TEXT);
+            c.text_mid(56., y + 37., 350., &row.secondary, Face::R11, color::MUTED);
+            c.icon(Icon::Chevron, WIDTH - 36., y + ROW_H / 2., 16., color::DIM);
+            continue;
+        }
         match playlist {
             None => {
                 components::icon_tile(c, tx, ty, tile, 9., TINT, Icon::Plus, 20.);
@@ -237,7 +245,9 @@ fn page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
             Face::R11,
             if lifted { accent } else { color::MUTED },
         );
-        if let Some((_, t)) = song {
+        if let Some(on) = ui.selection_mark(m, &row.key) {
+            components::select_mark(c, WIDTH - 50., y + 26., on, accent);
+        } else if let Some((_, t)) = song {
             c.text_mid_right(
                 WIDTH - 40.,
                 y + 26.,

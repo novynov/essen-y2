@@ -116,10 +116,13 @@ impl Ui {
         let paths: Vec<(usize, String)> = (self.playlists.lists.iter().enumerate())
             .map(|(i, p)| (i, p.path.to_string_lossy().into_owned()))
             .collect();
-        let order: Vec<usize> = ordered(&paths, &m.settings.playlist_order, |(_, p)| p)
+        let mut order: Vec<usize> = ordered(&paths, &m.settings.playlist_order, |(_, p)| p)
             .into_iter()
             .map(|(i, _)| *i)
             .collect();
+        if m.settings.essen_v1 {
+            order.sort_by_key(|i| !crate::playlists_ui::is_favorites(&self.playlists.lists[*i].path));
+        }
         match self.playlists.carried {
             Some(c) => moved(&order, c.from, c.to),
             None => order,
@@ -140,12 +143,15 @@ impl Ui {
             return None;
         }
         // New Playlist stands first, above the playlists.
-        const LEAD: usize = 1;
+        let lead = if m.settings.essen_v1 { 2 } else { 1 };
         let count = self.playlists.lists.len();
         Some(match carry_input(carry, action, count) {
-            CarryInput::Moved(c) => {
+            CarryInput::Moved(mut c) => {
+                if m.settings.essen_v1 && self.playlist_order(m).iter().any(|i| crate::playlists_ui::is_favorites(&self.playlists.lists[*i].path)) {
+                    c.to = c.to.max(1);
+                }
                 self.playlists.carried = Some(c);
-                m.navigation.focus = LEAD + c.to;
+                m.navigation.focus = lead + c.to;
                 Effect::None
             }
             CarryInput::Place => {
@@ -158,7 +164,7 @@ impl Ui {
             }
             CarryInput::Cancel => {
                 self.playlists.carried = None;
-                m.navigation.focus = LEAD + carry.from;
+                m.navigation.focus = lead + carry.from;
                 Effect::None
             }
         })

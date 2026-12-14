@@ -511,7 +511,9 @@ fn actions(
         }
         let value = text::fit(Face::R11, &row.secondary, 190.);
         c.text_mid_right(WIDTH - 40., y + 22., &value, Face::R11, color::MUTED);
-        components::chevron(c, WIDTH - 22., y + 22.);
+        if row.enabled {
+            components::chevron(c, WIDTH - 22., y + 22.);
+        }
     }
     c.mark_moving(Moving::List {
         start: rows_at,

@@ -792,6 +792,9 @@ fn title_for(m: &AppModel, screen: Screen, filter: &str) -> String {
     match screen {
         Screen::Home => String::new(),
         Screen::Music => "Music".into(),
+        Screen::Albums if filter == "essen:covers:favorites" => "Favorite Covers".into(),
+        Screen::Albums if filter == "essen:albums:favorites" => "Favorite Albums".into(),
+        Screen::Albums if filter == "essen:covers" => "Covers".into(),
         Screen::Albums => match filter.strip_prefix("genre:") {
             Some("") => "No Genre".into(),
             Some(genre) => genre.into(),
@@ -861,6 +864,7 @@ fn title_for(m: &AppModel, screen: Screen, filter: &str) -> String {
         Screen::TimeZone => "Time Zone".into(),
         Screen::DateTime => "Date & Time".into(),
         Screen::HomeMenu => "Home Menu".into(),
+        Screen::SettingsLibrary if filter == "essen:scan" => "Scan".into(),
         Screen::SettingsLibrary if filter == crate::SHARE => "Wi-Fi Share".into(),
         Screen::SettingsLibrary => "Library".into(),
         Screen::SettingsDisplay if filter == crate::BATTERY_SAVER => "Battery Saver".into(),

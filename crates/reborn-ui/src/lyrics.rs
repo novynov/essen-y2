@@ -99,7 +99,7 @@ impl View {
         self.generation.set(None);
         self.position.set(None);
     }
-    fn follow(&self) {
+    pub(crate) fn follow(&self) {
         self.manual.set(None);
         self.snap.set(true);
     }

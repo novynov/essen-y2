@@ -382,7 +382,8 @@ impl Ui {
     pub(crate) fn selecting(&self, m: &AppModel) -> Option<&Selection> {
         self.selection
             .as_ref()
-            .filter(|s| s.screen == m.screen && s.filter == m.navigation.filter)
+            .filter(|s| s.screen == m.screen && s.filter == m.navigation.filter
+                && s.playlist_generation.is_none_or(|g| g == self.playlists.generation()))
     }
 
     /// A list's title, or how many songs are chosen.
@@ -406,6 +407,7 @@ impl Ui {
 
     fn selectable(m: &AppModel, key: &str) -> bool {
         key.starts_with("track:")
+            || (m.screen == Screen::Playlist && key.starts_with("pl_entry:"))
             || Self::entry_of(m, key).is_some_and(|id| Some(id) != m.current_entry_id())
     }
 
@@ -419,6 +421,7 @@ impl Ui {
         self.selection = Some(Selection {
             screen: m.screen,
             filter: m.navigation.filter.clone(),
+            playlist_generation: (m.screen == Screen::Playlist).then(|| self.playlists.generation()),
             keys: if Self::selectable(m, key) {
                 vec![key.to_owned()]
             } else {
@@ -430,7 +433,9 @@ impl Ui {
     /// What can be done with the chosen songs (hold Select while choosing).
     pub(crate) fn selection_menu(&self, m: &AppModel) -> Vec<Item> {
         let chosen = self.selecting(m).map_or(0, |s| s.keys.len());
-        let mut rows = if m.screen == Screen::Queue {
+        let mut rows = if m.screen == Screen::Playlist {
+            vec![Item::new("Remove Selected Songs", "sel_playlist_remove")]
+        } else if m.screen == Screen::Queue {
             vec![
                 Item::new("Play Next", "sel_next"),
                 Item::new("Add to Queue", "sel_queue"),
@@ -501,6 +506,18 @@ impl Ui {
                 Effect::QueueEntriesLast(self.chosen_entries(m))
             }
             "sel_remove" => Effect::QueueRemoveEntries(self.chosen_entries(m)),
+            "sel_playlist_remove" if m.screen == Screen::Playlist => {
+                let path = std::path::PathBuf::from(&m.navigation.filter);
+                let entries = self.playlists.get(&path).filter(|p| !p.read_only).map(|p| {
+                    self.selecting(m).into_iter().flat_map(|s| s.keys.iter()).filter_map(|key| {
+                        let i: usize = key.strip_prefix("pl_entry:")?.parse().ok()?;
+                        Some((i, p.entries.get(i)?.location.clone()))
+                    }).collect::<Vec<_>>()
+                }).unwrap_or_default();
+                if entries.is_empty() { Effect::None } else {
+                    Effect::Playlist(Box::new(reborn_core::PlaylistRequest::Edit { path, edit: reborn_core::playlist::PlaylistEdit::RemoveEntries(entries), create: false }))
+                }
+            }
             "sel_next" => Effect::PlayNextCollection(self.chosen_songs(m, tracks)),
             "sel_queue" => Effect::AddToQueueCollection(self.chosen_songs(m, tracks)),
             "sel_playlist" => {

@@ -165,12 +165,18 @@ fn read(job: &Job, revision: &AtomicU64) -> Result<Option<lyrics::Lyrics>, Strin
         if revision.load(Ordering::Acquire) != job.revision || !source.is_current() {
             return Ok(None);
         }
-        return match bytes {
-            Some(bytes) => lyrics::parse_tag(&bytes)
-                .map(Some)
-                .map_err(|e| e.message().into()),
+        let parsed = match bytes {
+            Some(bytes) => lyrics::parse_tag(&bytes).map(Some).map_err(|e| e.message().to_owned()),
             None => Ok(None),
         };
+        if parsed.as_ref().ok().and_then(|doc| doc.as_ref()).is_some_and(|doc| doc.synced && !doc.lines.is_empty()) {
+            return parsed;
+        }
+        let synced = super::id3::read(source.path());
+        if revision.load(Ordering::Acquire) != job.revision || !source.is_current() {
+            return Ok(None);
+        }
+        return match synced { Some(doc) => Ok(Some(doc)), None => parsed };
     };
     let mut file = File::open(sidecar.path()).map_err(|e| e.to_string())?;
     let length = file.metadata().map_err(|e| e.to_string())?.len();
@@ -195,7 +201,7 @@ fn read(job: &Job, revision: &AtomicU64) -> Result<Option<lyrics::Lyrics>, Strin
     if !source.is_current() {
         return Err("Storage changed while reading lyrics".into());
     }
-    lyrics::parse(&bytes)
+    lyrics::parse_tag(&bytes)
         .map(Some)
         .map_err(|e| e.message().into())
 }

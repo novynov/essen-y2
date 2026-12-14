@@ -13,18 +13,18 @@ pub const REBORN_LIGHT: &str = "reborn-light";
 pub const HEIGHT: f32 = 360.0;
 
 pub mod color {
-    pub const BG: u32 = 0x06070AFF;
+    pub const BG: u32 = 0x000000FF;
     pub const BLACK: u32 = 0x000000FF;
     pub const TEXT: u32 = 0xF6F6F8FF;
     /// Secondary text; at least 4.5:1 on `BG`. A step brighter in 9.2.3: at low screen brightness the
     /// grey values read too dark (Y2Reborn #59; was #A0A4AE).
-    pub const MUTED: u32 = 0xB4B8C2FF;
+    pub const MUTED: u32 = 0xB8B8B8FF;
     /// Quiet labels and hints; at least 4.5:1 on `BG` (was #848894).
-    pub const DIM: u32 = 0x989CA8FF;
-    pub const INK: u32 = 0x06070AFF;
+    pub const DIM: u32 = 0xA0A0A0FF;
+    pub const INK: u32 = 0x000000FF;
     /// The accent of controls and state; also Now Playing's colour before a
     /// cover is known, or when a cover is too dull.
-    pub const ACCENT: u32 = 0x6EA0FFFF;
+    pub const ACCENT: u32 = 0xCCCCCCFF;
     /// Type and signs on an accent fill: white in both looks (Reborn Light keeps it white,
     /// where `TEXT` turns dark).
     pub const ON_ACCENT: u32 = 0xFEFEFEFF;
@@ -39,7 +39,7 @@ pub mod color {
     pub const TRACK: u32 = 0xFFFFFF32;
     pub const SCRIM: u32 = 0x000000A0;
     pub const SCRIM_STRONG: u32 = 0x000000E1;
-    pub const SHEET: u32 = 0x0E1014FA;
+    pub const SHEET: u32 = 0x141414FA;
     /// The opaque colour of a spinner's ring over `BG`.
     pub const RING_TRACK: u32 = 0x1E2023FF;
 }

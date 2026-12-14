@@ -865,6 +865,14 @@ pub struct LibraryState {
 pub struct ScanSummary {
     pub discovered: u64,
     pub reused: u64,
+    #[serde(default)]
+    pub new_files: u64,
+    #[serde(default)]
+    pub updated_files: u64,
+    #[serde(default)]
+    pub removed: u64,
+    #[serde(default)]
+    pub completed_at: String,
     pub elapsed_ms: u64,
     /// Supported files that could not be read (kept, never an error).
     #[serde(default)]
@@ -991,6 +999,16 @@ pub struct Settings {
     /// Home's places in the listener's order, by key (`home::HOME_PLACES`); empty: standard.
     #[serde(default)]
     pub home_order: Vec<String>,
+    /// The essenOS V1 layout defaults have been applied to this session.
+    #[serde(default)]
+    pub essen_v1: bool,
+    /// Wheel feedback in Covers, independent of the button motor setting.
+    #[serde(default)]
+    pub essen_cover_haptics: Haptics,
+    #[serde(default)]
+    pub essen_album_favorites: Vec<String>,
+    #[serde(default)]
+    pub essen_playlist_favorites: Vec<String>,
     /// The Playlists list in the listener's order, by file; empty: Favorites, then A to Z.
     #[serde(default)]
     pub playlist_order: Vec<String>,
@@ -1242,6 +1260,7 @@ pub enum Haptics {
     #[default]
     Off,
     Light,
+    Medium,
     Strong,
 }
 impl Haptics {
@@ -1249,14 +1268,16 @@ impl Haptics {
         match self {
             Self::Off => "Off",
             Self::Light => "Light",
-            Self::Strong => "Strong",
+            Self::Medium => "Medium",
+            Self::Strong => "Heavy",
         }
     }
     /// The next choice, as one press on its row steps through them.
     pub fn next(self) -> Self {
         match self {
             Self::Off => Self::Light,
-            Self::Light => Self::Strong,
+            Self::Light => Self::Medium,
+            Self::Medium => Self::Strong,
             Self::Strong => Self::Off,
         }
     }
@@ -1356,6 +1377,10 @@ impl Default for Settings {
             home_pins: Vec::new(),
             home_hidden: Vec::new(),
             home_order: Vec::new(),
+            essen_v1: false,
+            essen_cover_haptics: Haptics::Off,
+            essen_album_favorites: Vec::new(),
+            essen_playlist_favorites: Vec::new(),
             playlist_order: Vec::new(),
             scrobble_log: false,
             lastfm_scrobble: true,
@@ -1703,6 +1728,9 @@ pub enum Effect {
     /// Fast Scrolling's settings, saved at once (the sliders move them live).
     SetFastScroll(FastScroll),
     SetHaptics(Haptics),
+    SetEssenCoverHaptics(Haptics),
+    ToggleEssenAlbumFavorite(String),
+    ToggleEssenPlaylistFavorite(String),
     SetWheelClick(WheelClick),
     SetSpeaker(bool),
     /// Play the audiobook with this key.

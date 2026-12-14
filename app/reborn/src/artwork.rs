@@ -317,6 +317,22 @@ impl Drop for Worker {
 const THUMB_PREFIX: &str = "thumb4-";
 const LEGACY_THUMB_PREFIXES: [&str; 3] = ["thumb-", "thumb2-", "thumb3-"];
 const CACHED_BYTES: usize = THUMB_SIZE * THUMB_SIZE * 3 / 2;
+
+pub fn disk_cache_bytes(cache: &Path) -> std::io::Result<u64> {
+    let mut total = 0u64;
+    for entry in std::fs::read_dir(cache)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if (name.starts_with(THUMB_PREFIX)
+            || LEGACY_THUMB_PREFIXES.iter().any(|p| name.starts_with(*p)))
+            && entry.file_type()?.is_file()
+        {
+            total = total.saturating_add(entry.metadata()?.len());
+        }
+    }
+    Ok(total)
+}
 fn cache_path(job: &Job) -> PathBuf {
     let (size, mtime) = job.art.revision();
     let folder = job.art.folder_revision();

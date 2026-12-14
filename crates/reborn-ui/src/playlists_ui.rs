@@ -72,6 +72,7 @@ pub(crate) type RowsKey = (
     PlaylistSort,
     // The Playlists list's order and a playlist being moved in it (#33).
     Vec<String>,
+    Vec<String>,
     Option<crate::reorder::Carry>,
 );
 
@@ -381,6 +382,7 @@ impl Ui {
             moving.map(|(_, from, _)| from),
             m.settings.playlist_sort(Path::new(&m.navigation.filter)),
             m.settings.playlist_order.clone(),
+            m.settings.essen_playlist_favorites.clone(),
             self.playlists.carried,
         );
         let fresh = matches!(&*self.playlist_rows_cache.borrow(), Some((k, _)) if *k == key);
@@ -403,11 +405,16 @@ impl Ui {
     fn build_playlist_rows(&self, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
         match m.screen {
             Screen::Playlists => {
-                let mut rows = vec![Item::new("New Playlist", "pl_new")
-                    .with_secondary("Name it, then add songs from anywhere")];
+                let mut rows = Vec::new();
+                if m.settings.essen_v1 {
+                    rows.push(Item::new(if m.navigation.filter == "essen:playlist_favorites" { "Show All Playlists" } else { "Show Favorite Playlists" }, "essen_playlist_filter"));
+                }
+                rows.push(Item::new("New Playlist", "pl_new").with_secondary("Name it, then add songs from anywhere"));
                 let carried = self.playlists.carried.map(|c| c.to);
                 for (place, i) in self.playlist_order(m).into_iter().enumerate() {
                     let p = &self.playlists.lists[i];
+                    if m.navigation.filter == "essen:playlist_favorites" && !is_favorites(&p.path)
+                        && !m.settings.essen_playlist_favorites.iter().any(|k| k.as_str() == p.path.to_string_lossy().as_ref()) { continue; }
                     let facts = self.facts(tracks, p);
                     let secondary = if carried == Some(place) {
                         "Moving".to_owned()
@@ -474,6 +481,12 @@ impl Ui {
         tracks: &[Track],
         key: &str,
     ) -> Effect {
+        if key == "essen_playlist_filter" {
+            m.navigation.filter = if m.navigation.filter == "essen:playlist_favorites" { "" } else { "essen:playlist_favorites" }.into();
+            m.navigation.focus = 0;
+            m.navigation.scroll = 0;
+            return Effect::None;
+        }
         if key == "pl_new" {
             self.playlists.pending.clear();
             self.name_new_playlist(tracks);
@@ -532,6 +545,10 @@ impl Ui {
             // As an album's: Play and Shuffle first (8.36).
             let mut rows = play_options::menu(play_options::Family::Playlist, true);
             rows.push(sort_row("pl_sort", m.settings.playlist_sort(&p.path)));
+            if m.settings.essen_v1 && !is_favorites(&p.path) {
+                let key = p.path.to_string_lossy();
+                rows.push(Item::new(if m.settings.essen_playlist_favorites.iter().any(|k| k.as_str() == key.as_ref()) { "Remove Playlist Favorite" } else { "Favorite Playlist" }, "essen_playlist_favorite"));
+            }
             if !is_favorites(&p.path) && !p.read_only {
                 rows.push(Item::new("Rename", "pl_rename"));
             }
@@ -544,7 +561,7 @@ impl Ui {
                 rows.push(Item::new("Delete Playlist", "pl_delete"));
             }
             // On the Playlists list: carry it to another place (#33).
-            if m.screen == Screen::Playlists {
+            if m.screen == Screen::Playlists && m.navigation.filter != "essen:playlist_favorites" && (!m.settings.essen_v1 || !is_favorites(&p.path)) {
                 rows.push(Item::new("Move", "pl_move"));
             }
             return rows;
@@ -565,6 +582,7 @@ impl Ui {
                     rows.push(Item::new("Move", "ple_move"));
                 }
                 rows.push(Item::new("Remove from Playlist", "ple_remove"));
+                if m.settings.essen_v1 { rows.push(Item::new("Edit / Select Songs", "ple_select")); }
             }
             rows.extend([
                 Item::new("Add to Playlist…", "ple_add"),
@@ -599,6 +617,10 @@ impl Ui {
                     p.path.clone(),
                     m.settings.playlist_sort(&p.path).next(),
                 ),
+                "essen_playlist_favorite" => {
+                    Self::close_modal(m);
+                    Effect::ToggleEssenPlaylistFavorite(p.path.to_string_lossy().into_owned())
+                }
                 "pl_rename" => {
                     Self::close_modal(m);
                     self.open_name_keyboard(Some(&p));
@@ -663,6 +685,10 @@ impl Ui {
                 if let Some(track) = tracks.get(t) {
                     Self::go(m, Screen::Artist, crate::artist_filter(track));
                 }
+                Effect::None
+            }
+            ("ple_select", _) if !p.read_only => {
+                self.start_selection(m, source);
                 Effect::None
             }
             ("ple_move", _) => {
