@@ -62,7 +62,7 @@ impl Page {
 /// last. `shelves` is whether the library holds a book and a film (`Ui::home_shelves`).
 pub(crate) fn home_rows(s: &Settings, shelves: (bool, bool)) -> Vec<Item> {
     let (has_books, has_videos) = shelves;
-    let mut rows = vec![row("Now Playing", "now_playing", "")];
+    let mut rows = vec![row("Now Playing (V0)", "now_playing", "")];
     rows.extend(
         s.home_places()
             .into_iter()
